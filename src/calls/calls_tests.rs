@@ -150,6 +150,7 @@ async fn accept_call() -> Result<CallSetup> {
         .expect("bob_call should be a call message");
     assert!(info.is_accepted());
     assert_eq!(info.place_call_info, PLACE_INFO);
+    assert_eq!(info.accept_call_info, ACCEPT_INFO);
     assert_eq!(call_state(&bob, bob_call.id).await?, CallState::Active);
 
     bob2.recv_msg_trash(&sent2).await;
@@ -170,6 +171,7 @@ async fn accept_call() -> Result<CallSetup> {
         .await?
         .expect("bob2_call should be a call message");
     assert!(info.is_accepted());
+    assert_eq!(info.accept_call_info, ACCEPT_INFO);
     assert_eq!(call_state(&bob2, bob2_call.id).await?, CallState::Active);
 
     // Alice receives the acceptance message
@@ -193,6 +195,7 @@ async fn accept_call() -> Result<CallSetup> {
         .expect("alice_call should be a call message");
     assert!(info.is_accepted());
     assert_eq!(info.place_call_info, PLACE_INFO);
+    assert_eq!(info.accept_call_info, ACCEPT_INFO);
     assert_eq!(call_state(&alice, alice_call.id).await?, CallState::Active);
 
     alice2.recv_msg_trash(&sent2).await;
@@ -659,7 +662,7 @@ async fn test_mark_calls() -> Result<()> {
         .expect("alice_call should be a call message");
     assert!(!call_info.is_accepted());
     assert!(!call_info.is_ended());
-    call_info.mark_as_accepted(&alice).await?;
+    call_info.mark_as_accepted(&alice, ACCEPT_INFO).await?;
     assert!(call_info.is_accepted());
     assert!(!call_info.is_ended());
 
@@ -669,6 +672,7 @@ async fn test_mark_calls() -> Result<()> {
         .expect("alice_call should be a call message");
     assert!(call_info.is_accepted());
     assert!(!call_info.is_ended());
+    assert_eq!(call_info.accept_call_info, ACCEPT_INFO);
 
     call_info.mark_as_ended(&alice).await?;
     assert!(call_info.is_accepted());

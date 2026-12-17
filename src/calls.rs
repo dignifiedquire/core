@@ -117,9 +117,13 @@ impl CallInfo {
 
     /// Mark calls as accepted.
     /// This is needed for all devices where a stale-timer runs, to prevent accepted calls being terminated as stale.
-    async fn mark_as_accepted(&mut self, context: &Context) -> Result<()> {
+    /// Marks the call accepted with the SDP answer `accept_call_info`, which
+    /// the call keeps for later loads.
+    async fn mark_as_accepted(&mut self, context: &Context, accept_call_info: &str) -> Result<()> {
         self.msg.param.set_i64(CALL_ACCEPTED_TIMESTAMP, time());
+        self.msg.param.set(Param::WebrtcAccepted, accept_call_info);
         self.msg.update_param(context).await?;
+        self.accept_call_info = accept_call_info.to_string();
         Ok(())
     }
 
@@ -281,7 +285,7 @@ impl Context {
             return Ok(());
         }
 
-        call.mark_as_accepted(self).await?;
+        call.mark_as_accepted(self, &accept_call_info).await?;
         let chat = Chat::load_from_db(self, call.msg.chat_id).await?;
         if chat.is_contact_request() {
             chat.id.accept(self).await?;
@@ -467,7 +471,11 @@ impl Context {
                         return Ok(());
                     }
 
-                    call.mark_as_accepted(self).await?;
+                    let accept_call_info = mime_message
+                        .get_header(HeaderDef::ChatWebrtcAccepted)
+                        .unwrap_or_default()
+                        .to_string();
+                    call.mark_as_accepted(self, &accept_call_info).await?;
                     self.emit_msgs_changed(call.msg.chat_id, call_id);
                     if call.is_incoming() {
                         self.emit_event(EventType::IncomingCallAccepted {
@@ -476,13 +484,10 @@ impl Context {
                             from_this_device: false,
                         });
                     } else {
-                        let accept_call_info = mime_message
-                            .get_header(HeaderDef::ChatWebrtcAccepted)
-                            .unwrap_or_default();
                         self.emit_event(EventType::OutgoingCallAccepted {
                             msg_id: call.msg.id,
                             chat_id: call.msg.chat_id,
-                            accept_call_info: accept_call_info.to_string(),
+                            accept_call_info,
                         });
                     }
                 }
